@@ -108,3 +108,34 @@ def test_exact_type_i_error_validation(kw):
     args = {"n_a": 5, "n_b": 5, "p": 0.3, "test": _z_p, "alpha": 0.05} | kw
     with pytest.raises(ValueError):
         exact_type_i_error(**args)
+
+
+def test_binomial_exact_matches_scipy():
+    for x, n, p0 in [(7, 10, 0.5), (0, 8, 0.3), (8, 8, 0.9), (3, 25, 0.2)]:
+        for alt in ("two-sided", "less", "greater"):
+            r = binomial_exact_test(x, n, p0, alternative=alt)
+            assert r["p_value"] == pytest.approx(stats.binomtest(x, n, p0, alternative=alt).pvalue)
+
+def test_binomial_exact_known_value():
+    # 9 of 10 against 0.5: two-sided p = 2 * 11/1024
+    r = binomial_exact_test(9, 10)
+    assert r["p_value"] == pytest.approx(22 / 1024)
+    assert r["ci_low"] < 0.9 < r["ci_high"]
+
+def test_binomial_exact_ci_matches_beta_quantiles():
+    r = binomial_exact_test(3, 20, 0.5, alpha=0.1)
+    assert r["ci_low"] == pytest.approx(stats.beta.ppf(0.05, 3, 18))
+    assert r["ci_high"] == pytest.approx(stats.beta.ppf(0.95, 4, 17))
+
+def test_binomial_exact_is_conservative_at_small_n():
+    # exact test never exceeds alpha at any true rate; enumerate with exact_type_i_error style sum
+    n, p, alpha = 12, 0.3, 0.05
+    size = sum(stats.binom.pmf(x, n, p) for x in range(n + 1)
+               if binomial_exact_test(x, n, p)["p_value"] <= alpha)
+    assert size <= alpha
+
+@pytest.mark.parametrize("kwargs", [{"x": 11, "n": 10}, {"x": 1, "n": 0}, {"x": 1, "n": 5, "p0": 1.5},
+                                    {"x": 1, "n": 5, "alternative": "bad"}, {"x": 1, "n": 5, "alpha": 0}])
+def test_binomial_exact_rejects_bad_input(kwargs):
+    with pytest.raises(ValueError):
+        binomial_exact_test(**kwargs)
