@@ -163,3 +163,21 @@ def exact_type_i_error(n_a: int, n_b: int, p: float, test, alpha: float = 0.05) 
             if test(xa, n_a, xb, n_b) <= alpha:
                 total += pa[xa] * pb[xb]
     return float(total)
+
+
+def binomial_exact_test(x: int, n: int, p0: float = 0.5, alternative: str = "two-sided", alpha: float = 0.05) -> dict:
+    """Exact one-sample binomial test of x successes in n trials against rate p0.
+
+    Use it for small samples, or to check one arm against a fixed target rate.
+    Returns the exact p-value and a Clopper-Pearson CI for the true rate.
+    """
+    _counts(x, n)
+    _alpha(alpha)
+    if isinstance(p0, (bool, np.bool_)) or not np.isscalar(p0) or not 0 <= p0 <= 1:
+        raise ValueError("p0 must be between 0 and 1")
+    if alternative not in ("two-sided", "less", "greater"):
+        raise ValueError("alternative must be 'two-sided', 'less' or 'greater'")
+    res = stats.binomtest(int(x), int(n), float(p0), alternative=alternative)
+    ci = res.proportion_ci(confidence_level=1 - alpha, method="exact")
+    return {"p_hat": x / n, "p_value": float(res.pvalue),
+            "ci_low": float(ci.low), "ci_high": float(ci.high)}
